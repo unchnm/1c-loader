@@ -16,13 +16,35 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('onecLoader.refresh', () => {
       provider.refresh();
     }),
-    vscode.commands.registerCommand('onecLoader.openSettings', () => {
-      void vscode.commands.executeCommand(
-        'workbench.action.openSettings',
-        '@id:onecLoader.onlyUncommittedChanges'
-      );
+    vscode.commands.registerCommand('onecLoader.showOnlyUncommitted', () => {
+      void setOnlyUncommitted(true);
+    }),
+    vscode.commands.registerCommand('onecLoader.showAllChanges', () => {
+      void setOnlyUncommitted(false);
     })
   );
+}
+
+async function setOnlyUncommitted(value: boolean): Promise<void> {
+  const config = vscode.workspace.getConfiguration('onecLoader');
+  const inspected = config.inspect<boolean>('onlyUncommittedChanges');
+  try {
+    if (inspected?.workspaceValue !== undefined) {
+      await config.update('onlyUncommittedChanges', undefined, vscode.ConfigurationTarget.Workspace);
+    }
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    if (folder && inspected?.workspaceFolderValue !== undefined) {
+      await vscode.workspace.getConfiguration('onecLoader', folder.uri).update(
+        'onlyUncommittedChanges',
+        undefined,
+        vscode.ConfigurationTarget.WorkspaceFolder
+      );
+    }
+    await config.update('onlyUncommittedChanges', value, vscode.ConfigurationTarget.Global);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    void vscode.window.showErrorMessage(`Не удалось сохранить настройку: ${message}`);
+  }
 }
 
 export function deactivate(): void {

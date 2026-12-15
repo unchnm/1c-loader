@@ -2,7 +2,7 @@
   "name": "onec-loader",
   "displayName": "1C: Loader",
   "description": "Частичная загрузка изменённых XML/BSL-файлов в базу 1С из боковой панели",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "icon": "media/icon.png",
   "publisher": "unchnm",
   "license": "MIT",
@@ -20,7 +20,8 @@
     "onView:onecLoader.panel",
     "onCommand:onecLoader.show",
     "onCommand:onecLoader.refresh",
-    "onCommand:onecLoader.openSettings"
+    "onCommand:onecLoader.showOnlyUncommitted",
+    "onCommand:onecLoader.showAllChanges"
   ],
   "contributes": {
     "viewsContainers": {
@@ -54,10 +55,14 @@
         "icon": "$(refresh)"
       },
       {
-        "command": "onecLoader.openSettings",
-        "title": "Настроить список файлов",
-        "category": "1C",
-        "icon": "$(gear)"
+        "command": "onecLoader.showOnlyUncommitted",
+        "title": "Показывать только незакоммиченные изменения",
+        "category": "1C"
+      },
+      {
+        "command": "onecLoader.showAllChanges",
+        "title": "Показывать все изменения",
+        "category": "1C"
       }
     ],
     "submenus": [
@@ -82,7 +87,13 @@
       ],
       "onecLoader.settingsMenu": [
         {
-          "command": "onecLoader.openSettings",
+          "command": "onecLoader.showAllChanges",
+          "when": "onecLoader.onlyUncommitted",
+          "group": "navigation"
+        },
+        {
+          "command": "onecLoader.showOnlyUncommitted",
+          "when": "!onecLoader.onlyUncommitted",
           "group": "navigation"
         }
       ]

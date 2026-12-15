@@ -42,6 +42,7 @@ interface LoadContext {
   listFile: string;
   logFile: string;
   base: Infobase;
+  full: boolean;
 }
 
 export class LoaderViewProvider implements vscode.WebviewViewProvider {
@@ -50,7 +51,7 @@ export class LoaderViewProvider implements vscode.WebviewViewProvider {
   private view?: vscode.WebviewView;
   private projectPath = '';
   private bases: Infobase[] = [];
-  private selectedIndex = 0;
+  private selectedIndex = -1;
   private files: FileItem[] = [];
   private foundText = '';
   private foundTone: StatusTone = 'muted';
@@ -197,11 +198,16 @@ export class LoaderViewProvider implements vscode.WebviewViewProvider {
   }
 
   private reloadBases(keepSelection: boolean): void {
-    const prev = keepSelection && this.bases[this.selectedIndex] ? this.bases[this.selectedIndex].name : this.context.workspaceState.get<string>('baseName');
+    const current = keepSelection && this.selectedIndex >= 0 ? this.bases[this.selectedIndex] : undefined;
+    const prev = current ? current.name : this.context.workspaceState.get<string>('baseName');
     const list = readIbases();
     this.bases = list ?? [];
-    const idx = prev ? this.bases.findIndex(base => base.name === prev) : 0;
-    this.selectedIndex = idx >= 0 ? idx : 0;
+    if (!prev) {
+      this.selectedIndex = -1;
+      return;
+    }
+    const idx = this.bases.findIndex(base => base.name === prev);
+    this.selectedIndex = idx >= 0 ? idx : (this.bases.length ? 0 : -1);
   }
 
   private clearFiles(): void {
@@ -248,6 +254,7 @@ export class LoaderViewProvider implements vscode.WebviewViewProvider {
         }
         this.selectedIndex = message.index;
         await this.context.workspaceState.update('baseName', this.bases[this.selectedIndex].name);
+        this.postState();
         return;
       case 'readChanges':
         await this.readChanges();
@@ -365,6 +372,23 @@ export class LoaderViewProvider implements vscode.WebviewViewProvider {
     const base = this.bases[this.selectedIndex];
     const required = platformVersionOf(base);
 
+    // Configuration.xml при частичной загрузке применяет весь список объектов и ломает
+    // проверку ссылок в незагруженных объектах, поэтому предлагаем полную загрузку.
+    const full = relFiles.some(file => file.toLowerCase() === 'configuration.xml');
+    if (full) {
+      const yes: vscode.MessageItem = { title: 'Да' };
+      const no: vscode.MessageItem = { title: 'Нет', isCloseAffordance: true };
+      const answer = await vscode.window.showWarningMessage(
+        `Выбран файл Configuration.xml. Будет выполнена полная загрузка конфигурации из каталога "${xmlDir}" в базу "${base.name}".\n\nВся конфигурация базы будет заменена содержимым рабочей копии. Продолжить?`,
+        { modal: true },
+        yes,
+        no
+      );
+      if (answer !== yes) {
+        return;
+      }
+    }
+
     // Показываем системный progress до долгих проверок платформы и конфигуратора.
     this.loading = true;
     this.versionRetried = false;
@@ -393,14 +417,17 @@ export class LoaderViewProvider implements vscode.WebviewViewProvider {
     try {
       const paths = tempLoadPaths();
       clearRepositoryLog(gitRoot);
-      writeListFile(paths.listFile, relFiles);
+      if (!full) {
+        writeListFile(paths.listFile, relFiles);
+      }
       this.loadCtx = {
         gitRoot,
         xmlDir,
         relFiles,
         listFile: paths.listFile,
         logFile: paths.logFile,
-        base
+        base,
+        full
       };
       this.loadingExe = platform.path;
       this.spawnLoad(platform.path);
@@ -434,7 +461,8 @@ export class LoaderViewProvider implements vscode.WebviewViewProvider {
         infobase: ctx.base,
         xmlDir: ctx.xmlDir,
         listFile: ctx.listFile,
-        logFile: ctx.logFile
+        logFile: ctx.logFile,
+        full: ctx.full
       });
     } catch (error) {
       this.failStart(error instanceof Error ? error.message : String(error));
