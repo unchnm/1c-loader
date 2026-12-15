@@ -11,6 +11,8 @@ export interface LoadRequest {
   xmlDir: string;
   listFile: string;
   logFile: string;
+  /** Полная загрузка конфигурации: без -listFile. */
+  full?: boolean;
 }
 
 const MISMATCH_RE = /\(\s*([0-9]+(?:\.[0-9]+){1,3})\s*-\s*([0-9]+(?:\.[0-9]+){1,3})\s*\)/;
@@ -22,18 +24,17 @@ export function buildDesignerArgs(req: Omit<LoadRequest, 'exePath'>): string[] {
   } else {
     args.push('/F', req.infobase.filePath);
   }
-  args.push(
-    '/DisableStartupDialogs',
-    '/LoadConfigFromFiles',
-    req.xmlDir,
-    '-listFile',
-    req.listFile,
-    '-Format',
-    'Hierarchical',
-    '-updateConfigDumpInfo',
-    '/Out',
-    req.logFile
-  );
+  args.push('/DisableStartupDialogs', '/LoadConfigFromFiles', req.xmlDir);
+  if (!req.full) {
+    args.push('-listFile', req.listFile);
+  }
+  args.push('-Format', 'Hierarchical', '-jobsCount', '0');
+  if (req.full) {
+    args.push('-NoCheck');
+  } else {
+    args.push('-updateConfigDumpInfo');
+  }
+  args.push('/Out', req.logFile);
   return args;
 }
 

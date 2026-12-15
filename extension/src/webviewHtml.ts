@@ -277,9 +277,10 @@ export function webviewHtml(nonce: string, fontUri: string, cspSource: string): 
       if (document.activeElement !== $('path')) $('path').value = state.projectPath || '';
       const base = $('base');
       const labels = (state.bases || []).map((b) => b.name).join('\\n');
+      const selectionSig = labels + '\\n' + String(state.selectedBase);
       const editingBase = document.activeElement === base;
-      if (!editingBase && base.dataset.labels !== labels) {
-        base.dataset.labels = labels;
+      if (!editingBase && base.dataset.labels !== selectionSig) {
+        base.dataset.labels = selectionSig;
         base.replaceChildren();
         if (!state.bases.length) {
           const opt = document.createElement('option');
@@ -287,6 +288,12 @@ export function webviewHtml(nonce: string, fontUri: string, cspSource: string): 
           opt.textContent = 'Базы не найдены';
           base.append(opt);
         } else {
+          if (state.selectedBase < 0) {
+            const empty = document.createElement('option');
+            empty.value = '-1';
+            empty.textContent = '';
+            base.append(empty);
+          }
           state.bases.forEach((item, index) => {
             const opt = document.createElement('option');
             opt.value = String(index);
@@ -312,7 +319,7 @@ export function webviewHtml(nonce: string, fontUri: string, cspSource: string): 
       $('all').hidden = !hasFiles;
       $('none').hidden = !hasFiles;
       if (!state.bases.length) base.disabled = true;
-      load.disabled = !!state.loading || !state.windows || checked === 0 || !state.bases.length;
+      load.disabled = !!state.loading || !state.windows || checked === 0 || !state.bases.length || state.selectedBase < 0;
       document.querySelectorAll('#list input').forEach((el) => { el.disabled = !!state.loading; });
     }
 

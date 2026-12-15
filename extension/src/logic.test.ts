@@ -189,10 +189,42 @@ test('аргументы дизайнера содержат listFile и не п
   });
   assert.ok(args.includes('-listFile'));
   assert.ok(args.includes('C:\\temp\\files.txt'));
+  assert.ok(args.includes('-updateConfigDumpInfo'));
+  assert.ok(!args.includes('-NoCheck'));
+  assert.ok(args.includes('-jobsCount'));
+  assert.strictEqual(args[args.indexOf('-jobsCount') + 1], '0');
   assert.ok(!args.includes('/UpdateDBCfg'));
   assert.ok(args.includes('/S'));
   assert.ok(args.includes('srv\\base'));
   assert.ok(!args.some(arg => arg.toLowerCase().includes('devbase')));
+});
+
+test('полная загрузка не передаёт listFile', () => {
+  const args = buildDesignerArgs({
+    infobase: {
+      name: 'dev',
+      server: '',
+      ref: '',
+      filePath: 'C:\\base',
+      isServer: false,
+      version: '8.3.27',
+      defaultVersion: '8.3.27.1559'
+    },
+    xmlDir: 'C:\\repo\\src',
+    listFile: 'C:\\temp\\files.txt',
+    logFile: 'C:\\temp\\log.txt',
+    full: true
+  });
+  assert.ok(!args.includes('-listFile'));
+  assert.ok(!args.includes('C:\\temp\\files.txt'));
+  assert.ok(args.includes('/LoadConfigFromFiles'));
+  assert.ok(args.includes('C:\\repo\\src'));
+  assert.ok(args.includes('Hierarchical'));
+  assert.ok(args.includes('-NoCheck'));
+  assert.ok(!args.includes('-updateConfigDumpInfo'));
+  assert.ok(args.includes('-jobsCount'));
+  assert.strictEqual(args[args.indexOf('-jobsCount') + 1], '0');
+  assert.ok(args.includes('/F'));
 });
 
 test('ошибка загрузки сохраняется в корне репозитория', () => {
